@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { streamSupportChat } from "@/lib/ai/clinicalEngine";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { BreakEvenSummary, StoreAuditReport, SupportChatMessage } from "@/types/audit";
 
 const SupportChatRequestSchema = z.object({
@@ -20,6 +21,15 @@ const SupportChatRequestSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(`chat:${ip}`, 30, 10 * 60_000);
+    if (!limit.allowed) {
+      return new Response(
+        "Too many chat messages in a short window. Please wait a minute or reach Bola directly by Email or WhatsApp.",
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => null);
     const parsed = SupportChatRequestSchema.safeParse(body);
     if (!parsed.success) {

@@ -219,7 +219,10 @@
   }
 
   .sd-card {
-    break-inside: avoid;
     box-shadow: none !important;
+  }
+
+  .sd-print-keep {
+    break-inside: avoid;
   }
 }

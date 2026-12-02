@@ -134,7 +134,7 @@ export function CompareStoresView({
         <div className="sd-card p-8 sm:p-10 text-center space-y-2.5">
           <p className="font-display text-[18px] font-bold text-[var(--sd-ink)]">
             {leftReport
-              ? `${leftReport.shopName} is ready on the left — paste a second live store link above`
+              ? `${leftReport.shopName} is ready on the left. Paste a second live store link above.`
               : "Paste two live Shopify store links above to compare"}
           </p>
           <p className="text-[14px] text-[var(--sd-ink-muted)] max-w-[54ch] mx-auto">

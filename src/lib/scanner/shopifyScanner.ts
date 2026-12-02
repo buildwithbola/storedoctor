@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import { SHOPIFY_APP_SIGNATURES } from "@/data/appCatalog";
+import { safeFetch } from "./urlGuard";
 import {
   AuditIssue,
   CatalogAudit,
@@ -13,6 +14,37 @@ import {
   StoreAuditReport,
   ThemeInfo,
 } from "@/types/audit";
+
+const REPORT_CACHE_TTL_MS = 3 * 60 * 1000;
+const MAX_CACHED_REPORTS = 40;
+const reportCache = new Map<
+  string,
+  { report: StoreAuditReport; expiresAt: number }
+>();
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: "$",
+  GBP: "£",
+  EUR: "€",
+  NGN: "₦",
+  CAD: "CA$",
+  AUD: "A$",
+  NZD: "NZ$",
+  JPY: "¥",
+  INR: "₹",
+  ZAR: "R",
+  GHS: "₵",
+  KES: "KSh ",
+};
+
+function detectCurrencySymbol(html: string, $?: cheerio.CheerioAPI): string {
+  const activeMatch =
+    html.match(/Shopify\.currency\s*=\s*\{[^}]*?"active"\s*:\s*"([A-Z]{3})"/i) ||
+    html.match(/"currency"\s*:\s*"([A-Z]{3})"/i);
+  const ogCur = $?.('meta[property="og:price:currency"]').attr("content")?.trim();
+  const code = (activeMatch?.[1] || ogCur || "USD").toUpperCase();
+  return CURRENCY_SYMBOLS[code] || (code.length === 3 ? `${code} ` : "$");
+}
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -225,7 +257,7 @@ async function probeHeroMedia(
       let contentType: string | null = null;
       let sizeKb: number | null = null;
       try {
-        const res = await fetch(item.url, {
+        const res = await safeFetch(item.url, {
           method: "HEAD",
           headers: { "User-Agent": USER_AGENT },
           signal: AbortSignal.timeout(4000),
@@ -283,7 +315,10 @@ async function probeHeroMedia(
 async function fetchCatalogAndPdp(
   baseOrigin: string,
   scannedFinalUrl: URL,
-  homepageLinks: string[]
+  homepageLinks: string[],
+  currencySymbol = "$",
+  prefetchedPdpHtml: string | null = null,
+  skipShopifyEndpoints = false
 ): Promise<{ catalog: CatalogAudit; pdp: PdpAudit }> {
   let catalog: CatalogAudit = {
     productsJsonAccessible: false,
@@ -295,6 +330,34 @@ async function fetchCatalogAndPdp(
     averageTagsPerProduct: 0,
     sampleProductHandles: [],
   };
+
+  if (skipShopifyEndpoints) {
+    return {
+      catalog,
+      pdp: {
+        url: null,
+        title: null,
+        priceText: null,
+        imageUrl: null,
+        vendor: null,
+        variantCount: 0,
+        available: null,
+        descriptionSnippet: null,
+        galleryImageCount: 0,
+        missingAltCount: 0,
+        hasVariantSelector: false,
+        hasAccordionsOrTabs: false,
+        hasShippingOrReturnInfo: false,
+        hasReviewsWidget: false,
+        hasStickyMobileAtc: false,
+        hasProductJsonLd: false,
+        hasOfferSchema: false,
+        hasAggregateRatingSchema: false,
+        descriptionWordCount: 0,
+        rawJsonLdTypes: [],
+      },
+    };
+  }
 
   let pdpCandidateUrl: string | null = null;
   let fallbackCatalogProduct: Record<string, unknown> | null = null;
@@ -313,7 +376,7 @@ async function fetchCatalogAndPdp(
   for (const endpoint of catalogEndpoints) {
     if (catalog.productsJsonAccessible) break;
     try {
-      const res = await fetch(endpoint, {
+      const res = await safeFetch(endpoint, {
         headers: {
           "User-Agent": USER_AGENT,
           Accept: "application/json",
@@ -374,10 +437,10 @@ async function fetchCatalogAndPdp(
           catalog = {
             productsJsonAccessible: true,
             sampledCount: products.length,
-            currencyHint: null,
+            currencyHint: currencySymbol,
             priceRangeText:
               minP !== null && maxP !== null
-                ? `$${Math.round(minP)} – $${Math.round(maxP)}`
+                ? `${currencySymbol}${Math.round(minP)} – ${currencySymbol}${Math.round(maxP)}`
                 : null,
             missingAltImagesPercent: imgsWithAltField
               ? Math.round((missingAlts / imgsWithAltField) * 100)
@@ -408,7 +471,7 @@ async function fetchCatalogAndPdp(
   // Tier 4: Fallback to Shopify sitemap_products_1.xml
   if (!pdpCandidateUrl) {
     try {
-      const smRes = await fetch(`${baseOrigin}/sitemap_products_1.xml`, {
+      const smRes = await safeFetch(`${baseOrigin}/sitemap_products_1.xml`, {
         headers: { "User-Agent": USER_AGENT },
         signal: AbortSignal.timeout(4000),
       });
@@ -430,7 +493,7 @@ async function fetchCatalogAndPdp(
     const colUrl = resolveUrl(colLink, baseOrigin);
     if (colUrl) {
       try {
-        const colRes = await fetch(colUrl, {
+        const colRes = await safeFetch(colUrl, {
           headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
           signal: AbortSignal.timeout(4000),
         });
@@ -488,7 +551,7 @@ async function fetchCatalogAndPdp(
   const catPriceNum = catVariants[0]?.price ? Number(catVariants[0].price) : null;
   const catPriceText =
     catPriceNum !== null && !Number.isNaN(catPriceNum)
-      ? `$${catPriceNum.toFixed(2)}`
+      ? `${currencySymbol}${catPriceNum.toFixed(2)}`
       : null;
   const catImage = catImgs[0]?.src ? resolveUrl(catImgs[0].src, baseOrigin) : null;
   const catMissingAlt = catImgs.filter(
@@ -531,22 +594,23 @@ async function fetchCatalogAndPdp(
     return { catalog, pdp: emptyPdp };
   }
 
-  // Fetch PDP HTML and Shopify's public <product-url>.js endpoint in parallel
+  // Fetch PDP HTML (reusing prefetched HTML when user pasted a direct /products/ URL) and <product-url>.js in parallel
   const cleanPdpNoQuery = pdpCandidateUrl.split("?")[0].replace(/\/$/, "");
   const productJsUrl = `${cleanPdpNoQuery}.js`;
 
   const [pdpHtmlResult, productJsResult] = await Promise.allSettled([
-    fetch(pdpCandidateUrl, {
-      headers: {
-        "User-Agent": USER_AGENT,
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
-        Referer: `${baseOrigin}/`,
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(9500),
-    }),
-    fetch(productJsUrl, {
+    prefetchedPdpHtml
+      ? Promise.resolve(new Response(prefetchedPdpHtml, { status: 200 }))
+      : safeFetch(pdpCandidateUrl, {
+          headers: {
+            "User-Agent": USER_AGENT,
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+            Referer: `${baseOrigin}/`,
+          },
+          signal: AbortSignal.timeout(9500),
+        }),
+    safeFetch(productJsUrl, {
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json",
@@ -614,9 +678,9 @@ async function fetchCatalogAndPdp(
             hasOfferSchema = true;
             const firstOffer = Array.isArray(node.offers) ? node.offers[0] : node.offers;
             if (firstOffer?.price !== undefined && !jsonLdPrice) {
-              const cur = firstOffer?.priceCurrency || "$";
-              jsonLdPrice =
-                cur === "USD" ? `$${firstOffer.price}` : `${cur} ${firstOffer.price}`;
+              const cur = firstOffer?.priceCurrency || "";
+              const sym = cur ? CURRENCY_SYMBOLS[String(cur).toUpperCase()] || `${cur} ` : currencySymbol;
+              jsonLdPrice = `${sym}${firstOffer.price}`;
             }
           }
           if (node.aggregateRating) hasAggregateRatingSchema = true;
@@ -668,9 +732,9 @@ async function fetchCatalogAndPdp(
     .slice(0, 28);
 
   const priceText =
-    (jsPriceCents !== null ? `$${(jsPriceCents / 100).toFixed(2)}` : null) ||
+    (jsPriceCents !== null ? `${currencySymbol}${(jsPriceCents / 100).toFixed(2)}` : null) ||
     jsonLdPrice ||
-    (ogPrice ? `$${ogPrice}` : null) ||
+    (ogPrice ? `${currencySymbol}${ogPrice}` : null) ||
     domPrice ||
     catPriceText ||
     null;
@@ -897,33 +961,61 @@ async function fetchOptionalPageSpeed(targetUrl: string): Promise<PageSpeedVital
 }
 
 export async function scanShopifyStore(targetUrl: URL): Promise<StoreAuditReport> {
+  const cacheKey = `${targetUrl.origin}${targetUrl.pathname.replace(/\/$/, "")}`.toLowerCase();
+  const cached = reportCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.report;
+  }
+
+  const isDirectProductInput = /\/products\/[^/?#]+/i.test(targetUrl.pathname);
+  const homepageFetchUrl = isDirectProductInput
+    ? `${targetUrl.origin}/`
+    : targetUrl.toString();
+
   const start = Date.now();
-  const res = await fetch(targetUrl.toString(), {
-    headers: {
-      "User-Agent": USER_AGENT,
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "en-US,en;q=0.9",
-    },
-    redirect: "follow",
-    signal: AbortSignal.timeout(12000),
-  });
+  const [res, directPdpFetch] = await Promise.all([
+    safeFetch(homepageFetchUrl, {
+      headers: {
+        "User-Agent": USER_AGENT,
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      signal: AbortSignal.timeout(12000),
+    }),
+    isDirectProductInput
+      ? safeFetch(targetUrl.toString(), {
+          headers: {
+            "User-Agent": USER_AGENT,
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+            Referer: `${targetUrl.origin}/`,
+          },
+          signal: AbortSignal.timeout(9500),
+        }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
   const ttfbMs = Date.now() - start;
 
   if (!res.ok) {
     throw new Error(
       res.status === 403 || res.status === 429
-        ? `Storefront returned HTTP ${res.status} (bot/WAF challenge active on this domain). Try another storefront URL or one of the instant demo audits.`
+        ? `Storefront returned HTTP ${res.status} (bot/WAF challenge active on this domain). Try again in a moment or check another Shopify store link.`
         : `Storefront responded with HTTP ${res.status}.`
     );
   }
 
-  const finalUrl = new URL(res.url || targetUrl.toString());
+  const prefetchedPdpHtml =
+    directPdpFetch && directPdpFetch.ok ? await directPdpFetch.text() : null;
+
+  const finalUrl = new URL(res.url || homepageFetchUrl);
+  const pdpTargetUrl = isDirectProductInput ? targetUrl : finalUrl;
   const baseOrigin = finalUrl.origin;
   const domain = finalUrl.hostname.toLowerCase().replace(/^www\./, "");
   const html = await res.text();
   const htmlSizeKb = Math.round(Buffer.byteLength(html, "utf8") / 1024);
 
   const $ = cheerio.load(html);
+  const currencySymbol = detectCurrencySymbol(html, $);
 
   const hasShopifyHeaders =
     res.headers.has("x-shopify-stage") ||
@@ -1154,7 +1246,14 @@ export async function scanShopifyStore(targetUrl: URL): Promise<StoreAuditReport
   // Run Hero Media probes, /products.json + PDP audit, and optional PSI in parallel
   const [heroProbeResult, catalogAndPdp, vitals] = await Promise.all([
     probeHeroMedia($, baseOrigin),
-    fetchCatalogAndPdp(baseOrigin, finalUrl, allLinks),
+    fetchCatalogAndPdp(
+      baseOrigin,
+      pdpTargetUrl,
+      allLinks,
+      currencySymbol,
+      prefetchedPdpHtml,
+      !isShopify && !isDirectProductInput
+    ),
     fetchOptionalPageSpeed(finalUrl.toString()),
   ]);
 
@@ -1547,7 +1646,7 @@ export async function scanShopifyStore(targetUrl: URL): Promise<StoreAuditReport
     )
   );
 
-  return {
+  const report: StoreAuditReport = {
     id: `audit-${Date.now()}`,
     scannedUrl: finalUrl.toString(),
     normalizedOrigin: baseOrigin,
@@ -1557,7 +1656,7 @@ export async function scanShopifyStore(targetUrl: URL): Promise<StoreAuditReport
     isShopify,
     platformConfidenceNote: isShopify
       ? `Verified Shopify Storefront (${theme.isOs2 ? "Online Store 2.0" : "Theme Detected"})`
-      : "Non-Shopify or headless storefront detected — Shopify-specific theme markers were absent, general web audit applied.",
+      : "Non-Shopify or headless storefront detected: Shopify-specific theme markers were absent, so general web checks were applied.",
     ttfbMs,
     htmlSizeKb,
     overallScore,
@@ -1615,4 +1714,15 @@ export async function scanShopifyStore(targetUrl: URL): Promise<StoreAuditReport
     estimatedMonthlyAppSpendUsd: monthlySpendUsd,
     estimatedThirdPartyJsKb: thirdPartyJsKb,
   };
+
+  if (reportCache.size >= MAX_CACHED_REPORTS) {
+    const oldestKey = reportCache.keys().next().value;
+    if (oldestKey) reportCache.delete(oldestKey);
+  }
+  reportCache.set(cacheKey, {
+    report,
+    expiresAt: Date.now() + REPORT_CACHE_TTL_MS,
+  });
+
+  return report;
 }

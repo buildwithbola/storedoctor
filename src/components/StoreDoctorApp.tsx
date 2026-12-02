@@ -181,7 +181,12 @@ export function StoreDoctorApp() {
   };
 
   const applyActiveReport = (report: StoreAuditReport) => {
-    setActiveReport(report);
+    setActiveReport((prev) => {
+      if (prev && prev.domain !== report.domain) {
+        setPrescriptionItems([]);
+      }
+      return report;
+    });
     syncAppSavingsFromReport(report);
     setActiveTab("auditor");
   };

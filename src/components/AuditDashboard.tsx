@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
+  Calendar,
   Check,
   CheckCircle2,
   Copy,
@@ -29,6 +31,7 @@ import {
 import {
   buildMailtoLink,
   buildWhatsAppLink,
+  CAL_BOOKING_URL,
   formatCurrency,
   PORTFOLIO_URL,
 } from "@/lib/agencyConfig";
@@ -192,8 +195,26 @@ export function AuditDashboard({
 
   return (
     <div className="space-y-10 sm:space-y-12 sd-reveal">
+      {/* Non-Shopify Storefront Notice */}
+      {!report.isShopify && (
+        <div
+          role="note"
+          className="p-4 sm:p-5 rounded-2xl border border-[var(--sd-amber)]/45 bg-[var(--sd-amber-soft)]/55 flex items-start gap-3 text-[14px]"
+        >
+          <AlertTriangle className="w-5 h-5 text-[var(--sd-amber)] shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <p className="font-bold text-[var(--sd-ink)]">
+              This website does not look like a standard Shopify storefront
+            </p>
+            <p className="text-[var(--sd-ink-muted)] leading-relaxed">
+              {report.platformConfidenceNote} Some Shopify-specific suggestions may not apply unless you plan to move to Shopify.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Unified 2-Column Hero Score Summary Card */}
-      <section className="sd-card p-6 sm:p-8">
+      <section className="sd-card sd-print-keep p-6 sm:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Left: Store Identity, Verdict, 3 Key Facts & Primary Actions */}
           <div className="lg:col-span-7 space-y-6 min-w-0">
@@ -204,12 +225,18 @@ export function AuditDashboard({
                 </span>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${
-                    report.theme.isOs2
-                      ? "bg-[var(--sd-emerald-soft)] text-[var(--sd-emerald-ink)]"
-                      : "bg-[var(--sd-orange-soft)] text-[var(--sd-orange-ink)]"
+                    !report.isShopify
+                      ? "bg-[var(--sd-amber-soft)] text-[var(--sd-amber)]"
+                      : report.theme.isOs2
+                        ? "bg-[var(--sd-emerald-soft)] text-[var(--sd-emerald-ink)]"
+                        : "bg-[var(--sd-orange-soft)] text-[var(--sd-orange-ink)]"
                   }`}
                 >
-                  {report.theme.isOs2 ? "Modern Theme" : "Older Theme"}
+                  {!report.isShopify
+                    ? "Non-Shopify / Custom"
+                    : report.theme.isOs2
+                      ? "Modern Theme"
+                      : "Older Theme"}
                 </span>
               </div>
 
@@ -458,7 +485,7 @@ export function AuditDashboard({
               <p className="text-[13.5px] text-[var(--sd-ink-muted)]">
                 {report.pdp.url
                   ? "Inspected a live product page from this store to verify buying clarity."
-                  : "Homepage checked — paste any specific product link above if automated product discovery is blocked."}
+                  : "Homepage checked. Paste any specific product link above if automated product discovery is blocked."}
               </p>
             </div>
           </div>
@@ -705,13 +732,23 @@ export function AuditDashboard({
 
             <a
               href={buildMailtoLink(
-                `Shopify Store Fix Request — ${report.domain} (${report.overallScore}%)`,
+                `Shopify Store Fix Request: ${report.domain} (${report.overallScore}%)`,
                 `Hi Bola,\n\nI just checked ${report.scannedUrl} on StoreDoctor (Health Score: ${report.overallScore}%, Theme: ${report.theme.name}) and would like to discuss fixing the priority items.\n`
               )}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--sd-ink)] text-[var(--sd-bg)] text-[13px] font-semibold hover:opacity-90 sd-transition"
             >
               <Mail className="w-3.5 h-3.5" />
               Email Bola
+            </a>
+
+            <a
+              href={CAL_BOOKING_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--sd-border)] bg-[var(--sd-surface)] text-[var(--sd-ink)] text-[13px] font-semibold hover:border-[var(--sd-emerald)] sd-transition"
+            >
+              <Calendar className="w-3.5 h-3.5 text-[var(--sd-emerald-ink)]" />
+              Book 15-Min Call
             </a>
 
             <a

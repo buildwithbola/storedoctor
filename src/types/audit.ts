@@ -208,6 +208,8 @@ export interface BreakEvenAppCategory {
   defaultNativeBuildCostUsd: number;
   deliveryDays: string;
   nativeAdvantage: string;
+  liveDemoUrl?: string;
+  liveDemoLabel?: string;
 }
 
 export interface BreakEvenSummary {

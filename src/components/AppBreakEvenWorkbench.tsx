@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ExternalLink,
   Plus,
   Sparkles,
 } from "lucide-react";
@@ -190,7 +191,7 @@ export function AppBreakEvenWorkbench({
             Run a Store Checkup to see your store&apos;s app savings
           </h2>
           <p className="text-[15px] text-[var(--sd-ink-muted)] max-w-[54ch] mx-auto leading-relaxed">
-            App Savings only displays the paid Shopify apps actually found on your store — no generic lists or placeholder estimates.
+            App Savings only displays the paid Shopify apps actually found on your store, with zero generic lists or placeholder estimates.
           </p>
           <div className="pt-2">
             <button
@@ -365,6 +366,17 @@ export function AppBreakEvenWorkbench({
                           <p className="text-[14px] font-bold text-[var(--sd-ink)] mt-0.5">
                             {cat.customThemeAlternative}
                           </p>
+                          {cat.liveDemoUrl && (
+                            <a
+                              href={cat.liveDemoUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--sd-emerald-ink)] hover:underline mt-1"
+                            >
+                              {cat.liveDemoLabel || "See live example"}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-1">
@@ -510,7 +522,7 @@ export function AppBreakEvenWorkbench({
             </h3>
             {detectedCategories.length === 0 && (
               <p className="text-[14px] text-[var(--sd-ink-muted)] mt-1 max-w-[66ch]">
-                These paid apps handle backend messaging, email, or tracking — keep them connected, just load their scripts smarter so they stop slowing down shoppers.
+                These paid apps handle backend messaging, email, or tracking: keep them connected, just load their scripts smarter so they stop slowing down shoppers.
               </p>
             )}
           </div>
@@ -555,7 +567,7 @@ export function AppBreakEvenWorkbench({
           <CheckCircle2 className="w-6 h-6 text-[var(--sd-emerald)] shrink-0 mt-0.5" />
           <div className="space-y-1.5">
             <h3 className="font-display text-[18px] font-bold text-[var(--sd-ink)]">
-              Clean theme — zero paid app bloat spotted on {activeReport.shopName}
+              Clean theme: zero paid app bloat spotted on {activeReport.shopName}
             </h3>
             <p className="text-[14px] text-[var(--sd-ink-muted)] max-w-[60ch]">
               We didn&apos;t detect paid third-party storefront apps draining monthly rent on your public store. Focus on speed and product-page fixes inside Store Checkup.

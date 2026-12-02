@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  Calendar,
   Check,
   CheckCircle2,
   ClipboardList,
@@ -22,6 +23,9 @@ import {
   buildGmailComposeLink,
   buildMailtoLink,
   buildWhatsAppLink,
+  BUNDLE_DISCOUNT_MIN_ITEMS,
+  CAL_BOOKING_URL,
+  computeBundlePricing,
   formatCurrency,
   formatPrescriptionBrief,
   LEAD_EMAIL,
@@ -54,6 +58,7 @@ export function PrescriptionDrawer({
   const [merchantEmail, setMerchantEmail] = useState("");
   const [storeUrl, setStoreUrl] = useState("");
   const [notes, setNotes] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [copied, setCopied] = useState(false);
   const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle");
   const [emailRecipient, setEmailRecipient] = useState(LEAD_EMAIL);
@@ -64,9 +69,14 @@ export function PrescriptionDrawer({
 
   if (items.length === 0 && !isOpen) return null;
 
-  const totalBuild = items.reduce((s, i) => s + i.estimatedBuildUsd, 0);
+  const { subtotalUsd, discountUsd, finalUsd, hasBundleDiscount } =
+    computeBundlePricing(items);
   const totalMonthlySaved = items.reduce((s, i) => s + i.monthlySavedUsd, 0);
   const totalJsSaved = items.reduce((s, i) => s + i.jsSavedKb, 0);
+  const itemsNeededForDiscount = Math.max(
+    0,
+    BUNDLE_DISCOUNT_MIN_ITEMS - items.length
+  );
 
   const briefText = formatPrescriptionBrief({
     merchantName,
@@ -78,7 +88,7 @@ export function PrescriptionDrawer({
     breakEven: breakEvenSummary,
   });
 
-  const mailSubject = `StoreDoctor Fix Quote Request — ${activeReport?.domain || storeUrl || "Shopify Store"} (${formatCurrency(totalBuild)} est.)`;
+  const mailSubject = `StoreDoctor Fix Quote Request: ${activeReport?.domain || storeUrl || "Shopify Store"} (${formatCurrency(finalUsd)} est.)`;
 
   const handleCopyBrief = async () => {
     try {
@@ -104,6 +114,7 @@ export function PrescriptionDrawer({
           storeUrl: storeUrl || activeReport?.scannedUrl || "",
           subject: mailSubject,
           briefText,
+          company_website: honeypot,
         }),
       });
       const data = await res.json();
@@ -115,7 +126,6 @@ export function PrescriptionDrawer({
         return;
       }
 
-      // Direct delivery not configured: copy full brief and open client composer with explicit UI confirmation
       try {
         await navigator.clipboard.writeText(briefText);
         setCopied(true);
@@ -151,11 +161,12 @@ export function PrescriptionDrawer({
                 </strong>
                 <span className="sm:hidden font-mono-tabular opacity-85">
                   {" "}
-                  · {formatCurrency(totalBuild)}
+                  · {formatCurrency(finalUsd)}
                 </span>
                 <span className="hidden md:inline font-mono-tabular opacity-80">
                   {" "}
-                  · Est. {formatCurrency(totalBuild)}
+                  · Est. {formatCurrency(finalUsd)}
+                  {hasBundleDiscount ? " (10% off)" : ""}
                   {totalMonthlySaved > 0
                     ? ` · Save ${formatCurrency(totalMonthlySaved * 12)}/yr`
                     : ""}
@@ -179,7 +190,7 @@ export function PrescriptionDrawer({
       {/* Slide-Over Fix Plan Drawer */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px] no-print"
+          className="fixed inset-0 z-[60] flex justify-end bg-black/45 backdrop-blur-[2px] no-print"
           role="dialog"
           aria-modal="true"
           aria-label="StoreDoctor Fix Plan"
@@ -216,32 +227,51 @@ export function PrescriptionDrawer({
                 </div>
               ) : (
                 <>
-                  {/* Totals Summary */}
-                  <div className="grid grid-cols-3 gap-2.5 text-center">
-                    <div className="p-3 rounded-xl bg-[var(--sd-surface-subtle)]">
-                      <span className="block text-[12px] text-[var(--sd-ink-muted)]">
-                        Est. Build
-                      </span>
-                      <span className="font-mono-tabular text-[16px] font-bold text-[var(--sd-ink)]">
-                        {formatCurrency(totalBuild)}
-                      </span>
+                  {/* Totals Summary + 10% Multi-Fix Bundle Discount */}
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-3 gap-2.5 text-center">
+                      <div className="p-3 rounded-xl bg-[var(--sd-surface-subtle)]">
+                        <span className="block text-[12px] text-[var(--sd-ink-muted)]">
+                          {hasBundleDiscount ? "Bundle Total" : "Est. Build"}
+                        </span>
+                        <span className="font-mono-tabular text-[16px] font-bold text-[var(--sd-ink)]">
+                          {formatCurrency(finalUsd)}
+                        </span>
+                        {hasBundleDiscount && (
+                          <span className="block text-[11px] font-mono-tabular line-through text-[var(--sd-ink-muted)]">
+                            {formatCurrency(subtotalUsd)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-3 rounded-xl bg-[var(--sd-emerald-soft)]">
+                        <span className="block text-[12px] text-[var(--sd-emerald-ink)]">
+                          App Savings
+                        </span>
+                        <span className="font-mono-tabular text-[16px] font-bold text-[var(--sd-emerald-ink)]">
+                          {formatCurrency(totalMonthlySaved * 12)}/yr
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-[var(--sd-surface-subtle)]">
+                        <span className="block text-[12px] text-[var(--sd-ink-muted)]">
+                          Code Removed
+                        </span>
+                        <span className="font-mono-tabular text-[16px] font-bold text-[var(--sd-ink)]">
+                          {totalJsSaved} KB
+                        </span>
+                      </div>
                     </div>
-                    <div className="p-3 rounded-xl bg-[var(--sd-emerald-soft)]">
-                      <span className="block text-[12px] text-[var(--sd-emerald-ink)]">
-                        App Savings
-                      </span>
-                      <span className="font-mono-tabular text-[16px] font-bold text-[var(--sd-emerald-ink)]">
-                        {formatCurrency(totalMonthlySaved * 12)}/yr
-                      </span>
-                    </div>
-                    <div className="p-3 rounded-xl bg-[var(--sd-surface-subtle)]">
-                      <span className="block text-[12px] text-[var(--sd-ink-muted)]">
-                        Code Removed
-                      </span>
-                      <span className="font-mono-tabular text-[16px] font-bold text-[var(--sd-ink)]">
-                        {totalJsSaved} KB
-                      </span>
-                    </div>
+
+                    {hasBundleDiscount ? (
+                      <div className="px-3.5 py-2 rounded-xl bg-[var(--sd-emerald-soft)]/65 border border-[var(--sd-emerald)]/35 flex items-center justify-between text-[12.5px] font-semibold text-[var(--sd-emerald-ink)]">
+                        <span>10% multi-fix bundle savings applied</span>
+                        <span className="tabular-nums">-{formatCurrency(discountUsd)}</span>
+                      </div>
+                    ) : (
+                      <p className="text-[12px] text-[var(--sd-ink-muted)] px-1">
+                        Tip: Add {itemsNeededForDiscount} more fix
+                        {itemsNeededForDiscount === 1 ? "" : "es"} to unlock an automatic 10% bundle discount.
+                      </p>
+                    )}
                   </div>
 
                   {/* Selected Items */}
@@ -296,6 +326,17 @@ export function PrescriptionDrawer({
                       Request custom theme implementation
                     </h3>
 
+                    <input
+                      type="text"
+                      name="company_website"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      className="sr-only"
+                    />
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <input
                         type="text"
@@ -334,8 +375,7 @@ export function PrescriptionDrawer({
             </div>
 
             {items.length > 0 && (
-              <div className="p-4 border-t border-[var(--sd-border-subtle)] bg-[var(--sd-surface-subtle)] space-y-3">
-                {/* Explicit Email Delivery / Handoff Feedback Banner */}
+              <div className="p-4 border-t border-[var(--sd-border-subtle)] bg-[var(--sd-surface-subtle)] space-y-2.5">
                 {emailStatus === "sent" && (
                   <div
                     role="status"
@@ -365,7 +405,11 @@ export function PrescriptionDrawer({
                           Email draft ready &amp; Fix Brief copied!
                         </p>
                         <p className="text-[var(--sd-ink-muted)] mt-0.5">
-                          To: <strong className="text-[var(--sd-ink)]">{emailRecipient}</strong>. If your mail app didn&apos;t open automatically, open it in Gmail:
+                          To:{" "}
+                          <strong className="text-[var(--sd-ink)]">
+                            {emailRecipient}
+                          </strong>
+                          . If your mail app didn&apos;t open automatically, open it in Gmail:
                         </p>
                       </div>
                     </div>
@@ -430,23 +474,35 @@ export function PrescriptionDrawer({
                   </a>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleCopyBrief}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--sd-border)] bg-[var(--sd-surface)] text-[13px] font-medium text-[var(--sd-ink)] hover:bg-[var(--sd-bg)] sd-transition cursor-pointer"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="w-4 h-4 text-[var(--sd-emerald)]" />
-                      Copied Fix Brief to clipboard
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-4 h-4" />
-                      Copy full Fix Brief
-                    </>
-                  )}
-                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <a
+                    href={CAL_BOOKING_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--sd-border)] bg-[var(--sd-surface)] text-[13px] font-semibold text-[var(--sd-ink)] hover:border-[var(--sd-emerald)] sd-transition"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-[var(--sd-emerald-ink)]" />
+                    Book 15-Min Call
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyBrief}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--sd-border)] bg-[var(--sd-surface)] text-[13px] font-medium text-[var(--sd-ink)] hover:bg-[var(--sd-bg)] sd-transition cursor-pointer"
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[var(--sd-emerald)]" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        Copy Fix Brief
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             )}
           </div>

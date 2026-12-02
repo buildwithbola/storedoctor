@@ -774,6 +774,8 @@ export const NATIVE_BREAK_EVEN_CATALOG: BreakEvenAppCategory[] = [
     deliveryDays: "3–4 days",
     nativeAdvantage:
       "Opens instantaneously with zero cart flicker and suggests matching bestsellers inside your theme.",
+    liveDemoUrl: "https://eaudecant.shop",
+    liveDemoLabel: "See custom cart on EAU Decant",
   },
   {
     id: "free-shipping-bar",
@@ -808,6 +810,8 @@ export const NATIVE_BREAK_EVEN_CATALOG: BreakEvenAppCategory[] = [
     deliveryDays: "2–3 days",
     nativeAdvantage:
       "Clean tier buttons inside the product page that add all bundle items to cart in one tap.",
+    liveDemoUrl: "https://bundlelab-delta.vercel.app",
+    liveDemoLabel: "Try BundleLab live demo",
   },
   {
     id: "countdown-timer",
@@ -876,6 +880,8 @@ export const NATIVE_BREAK_EVEN_CATALOG: BreakEvenAppCategory[] = [
     deliveryDays: "2–3 days",
     nativeAdvantage:
       "Clean product dropdowns and landing blocks that load fast and never break your theme layout.",
+    liveDemoUrl: "https://www.cieloinspired.com",
+    liveDemoLabel: "See custom sections on Cielo",
   },
   {
     id: "variant-swatches",
@@ -927,6 +933,8 @@ export const NATIVE_BREAK_EVEN_CATALOG: BreakEvenAppCategory[] = [
     deliveryDays: "2–3 days",
     nativeAdvantage:
       "Instant heart button toggle that remembers saved items smoothly across visits.",
+    liveDemoUrl: "https://buildwithbola.com/work/daisy-chains",
+    liveDemoLabel: "See zero-app wishlist build",
   },
   {
     id: "loyalty-rewards",

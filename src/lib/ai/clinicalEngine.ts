@@ -125,7 +125,7 @@ export function buildFallbackClinicalDiagnosis(
   }
 
   return [
-    `**Plain-English Store Summary — ${report.shopName}**`,
+    `**Plain-English Store Summary: ${report.shopName}**`,
     "",
     `**Overall Health: ${report.overallScore}% (${report.healthLabel})** using the **${report.theme.name}** theme.`,
     "",
@@ -137,16 +137,16 @@ export function buildFallbackClinicalDiagnosis(
     ...(topBlockers.length > 0
       ? topBlockers.map(
           (issue, i) =>
-            `${i + 1}. **${issue.title}** (${issue.effort}) — ${issue.recommendation}`
+            `${i + 1}. **${issue.title}** (${issue.effort}): ${issue.recommendation}`
         )
       : [
-          `1. **Keep Homepage Photos Light** — Make sure your main banner image stays small and sharp on mobile data.`,
-          `2. **Add Helpful In-Cart Suggestions** — Offer a matching bestseller inside your slide-out cart without paying for a monthly app.`,
+          `1. **Keep Homepage Photos Light**: Make sure your main banner image stays small and sharp on mobile data.`,
+          `2. **Add Helpful In-Cart Suggestions**: Offer a matching bestseller inside your slide-out cart without paying for a monthly app.`,
         ]),
     "",
     replaceable.length > 0
       ? `**App Savings Opportunity:** Replacing ${replaceable.length} rented monthly apps with custom built-in theme features saves roughly **${formatCurrency(monthlyReplaceable * 12)} every year** and removes extra weight slowing down phones.`
-      : `**App Costs Verdict:** You aren't carrying heavy monthly app bloat — focus on product page clarity and smooth checkout flow.`,
+      : `**App Costs Verdict:** You aren't carrying heavy monthly app bloat. Focus on product page clarity and smooth checkout flow.`,
     "",
     `**Want Bola to Fix This For You?**`,
     `**Bola Akinlade (BuildwithBola)** is the Shopify developer who builds these exact speed fixes, product page upgrades, and monthly-app replacements straight into your theme without breaking your Theme Editor. You can message Bola directly using the buttons below, or browse more Shopify work on his portfolio at ${PORTFOLIO_URL}.`,
@@ -177,9 +177,9 @@ export function buildFallbackSupportReply(params: {
       const top = report.issues.filter((i) => i.severity !== "pass").slice(0, 2);
       const topText =
         top.length > 0
-          ? top.map((t, idx) => `${idx + 1}. **${t.title}** — ${t.recommendation}`).join("\n")
-          : "Your store fundamentals look healthy — check Quick Wins for small sales boosts.";
-      return `For **${report.shopName}** (**${report.overallScore}% — ${report.healthLabel}**), start with these top two fixes:\n\n${topText}\n\nClick **"+ Add to Fix Plan"** on any card to bundle what you want fixed and send it straight to Bola.`;
+          ? top.map((t, idx) => `${idx + 1}. **${t.title}**: ${t.recommendation}`).join("\n")
+          : "Your store fundamentals look healthy. Check Quick Wins for small sales boosts.";
+      return `For **${report.shopName}** (**${report.overallScore}% (${report.healthLabel})**), start with these top two fixes:\n\n${topText}\n\nClick **"+ Add to Fix Plan"** on any card to bundle what you want fixed and send it straight to Bola.`;
     }
     return `Paste any public Shopify store link at the top to get a plain-English report on page speed, product pages, phone usability, and app savings in seconds.`;
   }
@@ -219,7 +219,7 @@ export async function streamClinicalAi(params: {
       ? `Rewrite the store's actual scraped Homepage headline, subheadline, and Product Page offer copy + 3 clear info dropdown titles so shoppers understand the value in 3 seconds. Keep subheadline <= 20 words. End with a short "Who Can Implement This For You" section mentioning Bola Akinlade (BuildwithBola) as the Shopify specialist who implements these upgrades cleanly inside their theme, inviting them to contact Bola directly below or check his portfolio at ${PORTFOLIO_URL}.`
       : `Deliver a clear Store Summary explaining in everyday terms how these bottlenecks affect shoppers on phones, followed by Top 3 Ordered Fixes with realistic effort and why each matters. End with a clear "Want Bola to Fix This For You?" closing note mentioning Bola Akinlade (BuildwithBola) by name as the person who will build these custom fixes and app replacements inside their theme, and invite them to contact Bola directly below or view more Shopify projects on his portfolio (${PORTFOLIO_URL}).`;
 
-  const formattingRule = `FORMATTING RULE: Never use markdown hashtag symbols (#, ##, ###) or horizontal rule dividers (---). Use short bold headings on their own line (like **Top 3 Fixes to Do First**), short paragraphs, and crisp bullet or numbered lists.`;
+  const formattingRule = `FORMATTING RULE: Never use markdown hashtag symbols (#, ##, ###), horizontal rule dividers (---), or em dashes. Use short bold headings on their own line (like **Top 3 Fixes to Do First**), short paragraphs, and crisp bullet or numbered lists.`;
 
   try {
     const result = streamText({
@@ -292,9 +292,9 @@ export async function streamSupportChat(params: {
       model: provider(modelId),
       system: `${STRICT_WHITE_LABEL_RULE}
 You are StoreDoctor's friendly, helpful AI Customer Support Specialist.
-Always speak in clear, warm, layman-friendly business English — avoid technical jargon like LCP, CLS, TTFB, DOM, or JSON-LD.
+Always speak in clear, warm, layman-friendly business English, avoiding technical jargon like LCP, CLS, TTFB, DOM, or JSON-LD.
 Help merchants understand their store score, which expensive monthly apps have built-in custom theme alternatives, and how to send their Fix Plan to Bola Akinlade (BuildwithBola) via the Plan Drawer, Email, WhatsApp, or browse his past work at ${PORTFOLIO_URL}.
-FORMATTING RULE: Never use markdown hashtag symbols (#, ##, ###) or horizontal rule dividers (---). Keep answers concise (2–4 short paragraphs or crisp bullets). Never invent numbers outside the context below.
+FORMATTING RULE: Never use markdown hashtag symbols (#, ##, ###), horizontal rule dividers (---), or em dashes. Keep answers concise (2 to 4 short paragraphs or crisp bullets). Never invent numbers outside the context below.
 
 ${contextParts.join("\n\n")}`,
       messages: messages.slice(-10).map((m) => ({

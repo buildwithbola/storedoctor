@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Calendar,
   Globe,
   Loader2,
   Mail,
@@ -18,6 +19,7 @@ import {
 import {
   buildMailtoLink,
   buildWhatsAppLink,
+  CAL_BOOKING_URL,
   PORTFOLIO_URL,
 } from "@/lib/agencyConfig";
 import { RenderRichText } from "@/lib/renderRichText";
@@ -164,7 +166,7 @@ export function SupportChatWidget({
   const bottomOffsetClass = hasStickyBar ? "bottom-20 sm:bottom-20" : "bottom-4 sm:bottom-5";
 
   return (
-    <div className={`fixed right-4 sm:right-5 ${bottomOffsetClass} z-50 no-print`}>
+    <div className={`fixed right-4 sm:right-5 ${bottomOffsetClass} z-40 no-print`}>
       {/* Floating Chat Panel */}
       {isOpen && (
         <div
@@ -288,9 +290,18 @@ export function SupportChatWidget({
               </button>
             </form>
 
-            <div className="flex items-center justify-between text-[12px] text-[var(--sd-ink-muted)] px-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--sd-ink-muted)] px-0.5">
               <span>Talk to Bola:</span>
-              <div className="flex items-center gap-3 font-medium">
+              <div className="flex flex-wrap items-center gap-2.5 font-medium">
+                <a
+                  href={CAL_BOOKING_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 hover:text-[var(--sd-ink)]"
+                >
+                  <Calendar className="w-3 h-3" />
+                  Book Call
+                </a>
                 <a
                   href={buildMailtoLink(
                     `StoreDoctor Question${activeReport ? ` (${activeReport.domain})` : ""}`,

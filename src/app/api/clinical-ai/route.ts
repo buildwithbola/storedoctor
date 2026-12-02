@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { streamClinicalAi } from "@/lib/ai/clinicalEngine";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { StoreAuditReport } from "@/types/audit";
 
 const ClinicalRequestSchema = z.object({
@@ -11,6 +12,15 @@ const ClinicalRequestSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(`clinical:${ip}`, 20, 10 * 60_000);
+    if (!limit.allowed) {
+      return new Response(
+        "Rate limit reached for AI store summaries. Please wait a minute and try again.",
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => null);
     const parsed = ClinicalRequestSchema.safeParse(body);
     if (!parsed.success) {

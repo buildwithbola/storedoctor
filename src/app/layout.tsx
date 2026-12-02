@@ -11,14 +11,16 @@ import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/600.css";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { SITE_URL } from "@/lib/agencyConfig";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title:
-    "StoreDoctor — Find What Slows Down Your Shopify Store & Stop Renting Expensive Apps",
+    "StoreDoctor | Find What Slows Down Your Shopify Store & Stop Renting Expensive Apps",
   description:
     "Check any Shopify store URL in seconds to spot speed bottlenecks, product page gaps, and expensive monthly apps you can replace with clean custom theme code.",
   openGraph: {
-    title: "StoreDoctor — Shopify Store Health & App Savings",
+    title: "StoreDoctor | Shopify Store Health & App Savings",
     description:
       "See what slows down your Shopify store and how quickly custom theme features pay for themselves.",
     type: "website",
